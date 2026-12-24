@@ -51,6 +51,20 @@ const INIT_JS: &str = r#"(() => {
     try { external(new URL(url, location.href).href) } catch {}
     return null;
   };
+  // On macOS the window has no title bar of its own: the page runs up to the
+  // top edge, under the window buttons. A page that lays out that strip itself
+  // says so with data-shell-top on its root (the console does); any other page
+  // is moved down below a strip the window is dragged by.
+  if (window.__SINTBOT_DESKTOP_CHROME__ !== 'overlay') return;
+  document.addEventListener('DOMContentLoaded', () => {
+    if (document.documentElement.hasAttribute('data-shell-top')) return;
+    const style = document.createElement('style');
+    style.textContent = 'body{box-sizing:border-box;padding-top:28px!important}';
+    const strip = document.createElement('div');
+    strip.setAttribute('data-tauri-drag-region', '');
+    strip.style.cssText = 'position:fixed;left:0;right:0;top:0;height:28px;z-index:2147483647';
+    document.head.append(style); document.body.append(strip);
+  });
 })();"#;
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
@@ -992,7 +1006,14 @@ fn main() {
             let window = WebviewWindowBuilder::new(app, "main", first_page)
                 .title("SintBot").inner_size(1080.0, 720.0).min_inner_size(820.0, 560.0)
                 .visible(start.window)
-                .background_color(tauri::window::Color(r, g, b, 255))
+                .background_color(tauri::window::Color(r, g, b, 255));
+            // No title bar of its own and no name in it: the console's sidebar
+            // runs up to the top, the window buttons in its first row.
+            #[cfg(target_os = "macos")]
+            let window = window.title_bar_style(tauri::TitleBarStyle::Overlay).hidden_title(true)
+                .traffic_light_position(tauri::LogicalPosition::new(18.0, 22.0))
+                .initialization_script("window.__SINTBOT_DESKTOP_CHROME__ = 'overlay';");
+            let window = window
                 .initialization_script(INIT_JS)
                 // Lets a console offer its own "check for updates" button only where it works.
                 .initialization_script(if update_configured { "window.__SINTBOT_DESKTOP_UPDATE__ = true;" } else { "" })
