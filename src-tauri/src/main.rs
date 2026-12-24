@@ -59,7 +59,10 @@ const INIT_JS: &str = r#"(() => {
   document.addEventListener('DOMContentLoaded', () => {
     if (document.documentElement.hasAttribute('data-shell-top')) return;
     const style = document.createElement('style');
-    style.textContent = 'body{box-sizing:border-box;padding-top:28px!important}';
+    // A console from an older service fills the window with its .app, which
+    // must leave those 28 px or its foot is cut off.
+    style.textContent = 'body{box-sizing:border-box;padding-top:28px!important}'
+      + '@media(min-width:861px){body>.app{height:calc(100dvh - 28px)!important}}';
     const strip = document.createElement('div');
     strip.setAttribute('data-tauri-drag-region', '');
     strip.style.cssText = 'position:fixed;left:0;right:0;top:0;height:28px;z-index:2147483647';
